@@ -1,1 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Group Life Member Portal</title>
+<style>
+:root{--b:#1f4e79;--bg:#f3f6fa;--c:#fff;--t:#1b2733;--m:#64748b;--ok:#15803d;--er:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#0f172a;--c:#1e293b;--t:#e2e8f0;--m:#94a3b8;--b:#60a5fa}}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--t)}
+header{background:#1f4e79;color:#fff;padding:18px 16px;text-align:center}header h1{margin:0;font-size:1.2rem}header p{margin:4px 0 0;opacity:.85;font-size:.85rem}
+nav{display:flex;max-width:720px;margin:12px auto 0;padding:0 12px;gap:6px}
+nav button{flex:1;padding:10px 4px;border:0;border-radius:10px;background:var(--c);color:var(--t);font-weight:600;cursor:pointer}
+nav button.on{background:var(--b);color:#fff}
+main{max-width:720px;margin:12px auto;padding:0 12px 40px}
+.card{background:var(--c);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
+label{display:block;font-size:.85rem;color:var(--m);margin:10px 0 4px}
+input,select{width:100%;padding:12px;border:1px solid #94a3b855;border-radius:10px;font-size:1rem;background:var(--bg);color:var(--t)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:140px}
+.btn{width:100%;margin-top:14px;padding:13px;border:0;border-radius:10px;background:var(--b);color:#fff;font-size:1rem;font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.5}.name{font-weight:700;color:var(--ok);min-height:1.3em;margin-top:6px}
+.msg{padding:10px;border-radius:8px;margin-top:10px;font-size:.9rem}.msg.ok{background:#15803d22;color:var(--ok)}.msg.er{background:#b91c1c22;color:var(--er)}
+table{width:100%;border-collapse:collapse;font-size:.85rem}td,th{padding:7px 6px;border-bottom:1px solid #94a3b833;text-align:left}th{color:var(--m)}
+.scroll{overflow-x:auto}.pill{display:inline-block;background:var(--b);color:#fff;border-radius:20px;padding:2px 12px;font-weight:700}
+.plan{border:2px solid #94a3b855;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer;display:flex;justify-content:space-between}
+.plan.sel{border-color:var(--b)}.plan.cur{opacity:.55;cursor:default}.hide{display:none}
+</style></head><body>
+<header><h1>Group Life Assurance – Member Portal</h1><p>Check your cover · Change plan · New enrollment</p></header>
+<nav><button id="t1" class="on" onclick="tab(1)">Member Login</button><button id="t2" onclick="tab(2)">New Enrollment</button><button id="t3" onclick="tab(3)">Plans</button></nav>
+<main>
+<section id="p1">
+ <div class="card" id="loginCard">
+  <label>Member Number</label>
+  <div class="row"><input id="mno" placeholder="e.g. 19272202/EP" autocomplete="off" inputmode="text"><div class="name" id="mname" style="align-self:center"></div></div>
+  <label>Password (your NIC number)</label>
+  <input id="nic" type="password" placeholder="NIC number" autocomplete="off">
+  <button class="btn" id="loginBtn" onclick="login()">Sign in</button><div id="lmsg"></div>
+ </div>
+ <div id="dash" class="hide">
+  <div class="card"><div class="row"><div><b id="dName"></b><br><small id="dMeta"></small></div><div style="text-align:right;flex:0 0 auto">Current plan<br><span class="pill" id="dPlan"></span></div></div>
+   <table id="dCov" style="margin-top:10px"></table><button class="btn" style="background:#64748b" onclick="logout()">Sign out</button></div>
+  <div class="card"><b>Change my plan</b><div id="planPick"></div>
+   <button class="btn" id="chgBtn" onclick="changePlan()" disabled>Submit plan change request</button><div id="cmsg"></div></div>
+ </div>
+</section>
+<section id="p2" class="hide"><div class="card"><b>New member enrollment</b>
+ <label>Full name *</label><input id="e_name">
+ <div class="row"><div><label>NIC *</label><input id="e_nic" autocomplete="off"></div><div><label>Date of birth *</label><input id="e_dob" type="date"></div></div>
+ <div class="row"><div><label>Gender</label><select id="e_g"><option>M</option><option>F</option></select></div><div><label>Mobile *</label><input id="e_mob" type="tel"></div></div>
+ <label>Email</label><input id="e_mail" type="email">
+ <label>Plan *</label><select id="e_plan"></select>
+ <div class="row"><div><label>Nominee name</label><input id="e_nn"></div><div><label>Relationship</label><input id="e_nr"></div></div>
+ <button class="btn" id="enBtn" onclick="enroll()">Submit enrollment</button><div id="emsg"></div></div></section>
+<section id="p3" class="hide"><div class="card scroll" id="planTbl">Loading…</div></section>
+</main>
+<script>
+const API="https://script.google.com/macros/s/AKfycb.../exec";
+const $=i=>document.getElementById(i), fmt=n=>typeof n==="number"?n.toLocaleString("en-LK"):n;
+let PLANS=[],ME=null,SEL=null,timer;
+const post=b=>fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(b)}).then(r=>r.json());
+const show=(id,t,ok)=>{$(id).innerHTML=`<div class="msg ${ok?"ok":"er"}"></div>`;$(id).firstChild.textContent=t};
+function tab(n){[1,2,3].forEach(i=>{$("p"+i).classList.toggle("hide",i!==n);$("t"+i).classList.toggle("on",i===n)});if(n>1&&!PLANS.length)loadPlans()}
+function loadPlans(){return fetch(API+"?action=plans").then(r=>r.json()).then(d=>{PLANS=d.plans;renderPlans();
+ $("e_plan").innerHTML=PLANS.map(p=>`<option value="${p.plan}">PLAN ${p.plan} – Rs. ${fmt(p.premium)} / year</option>`).join("")}).catch(()=>{$("planTbl").textContent="Could not load plans. Check your connection."})}
+function renderPlans(){const keys=Object.keys(PLANS[0].benefits);
+ $("planTbl").innerHTML="<table><tr><th>Benefit</th>"+PLANS.map(p=>"<th>P"+p.plan+"</th>").join("")+"</tr>"+
+ keys.map(k=>"<tr><td>"+k+"</td>"+PLANS.map(p=>"<td>"+fmt(p.benefits[k])+"</td>").join("")+"</tr>").join("")+
+ "<tr><th>Annual premium</th>"+PLANS.map(p=>"<th>"+fmt(p.premium)+"</th>").join("")+"</tr></table>"}
+$("mno").addEventListener("input",()=>{clearTimeout(timer);$("mname").textContent="";const v=$("mno").value.trim();if(v.length<5)return;
+ timer=setTimeout(()=>fetch(API+"?action=name&memberNo="+encodeURIComponent(v)).then(r=>r.json()).then(d=>{$("mname").textContent=d.ok?d.name:""}).catch(()=>{}),400)});
+function login(){const b=$("loginBtn");b.disabled=true;b.textContent="Checking…";$("lmsg").innerHTML="";
+ post({action:"login",memberNo:$("mno").value,nic:$("nic").value}).then(d=>{if(!d.ok)return show("lmsg",d.error,0);
+  ME=d.member;PLANS=d.plans;renderPlans();$("loginCard").classList.add("hide");$("dash").classList.remove("hide");
+  $("dName").textContent=ME.name;$("dMeta").textContent=ME.memberNo+" · DOB "+ME.dob+" · Joined "+ME.doi;$("dPlan").textContent=ME.plan?"PLAN "+ME.plan:"—";
+  $("dCov").innerHTML=Object.entries(ME.covers).map(([k,v])=>`<tr><td>${k}</td><td><b>Rs. ${fmt(v)}</b></td></tr>`).join("");
+  SEL=null;$("chgBtn").disabled=true;$("cmsg").innerHTML="";
+  $("planPick").innerHTML=PLANS.map(p=>`<div class="plan ${p.plan===ME.plan?"cur":""}" data-p="${p.plan}"><span><b>PLAN ${p.plan}</b> · Life Rs. ${fmt(p.benefits["BASIC LIFE COVER"])}</span><span>Rs. ${fmt(p.premium)}/yr</span></div>`).join("");
+  document.querySelectorAll(".plan:not(.cur)").forEach(el=>el.onclick=()=>{SEL=+el.dataset.p;document.querySelectorAll(".plan").forEach(x=>x.classList.remove("sel"));el.classList.add("sel");$("chgBtn").disabled=false});
+ }).catch(()=>show("lmsg","Connection problem. Please try again.",0)).finally(()=>{b.disabled=false;b.textContent="Sign in"})}
+function logout(){ME=null;$("nic").value="";$("dash").classList.add("hide");$("loginCard").classList.remove("hide")}
+function changePlan(){if(!SEL||!confirm("Request change to PLAN "+SEL+"?"))return;$("chgBtn").disabled=true;
+ post({action:"planChange",memberNo:ME.memberNo,nic:$("nic").value,newPlan:SEL}).then(d=>show("cmsg",d.ok?d.msg:d.error,d.ok)).catch(()=>show("cmsg","Connection problem.",0)).finally(()=>$("chgBtn").disabled=false)}
+function enroll(){const b=$("enBtn");b.disabled=true;
+ post({action:"enroll",name:$("e_name").value.trim(),nic:$("e_nic").value.trim(),dob:$("e_dob").value,gender:$("e_g").value,mobile:$("e_mob").value.trim(),email:$("e_mail").value.trim(),plan:$("e_plan").value,nomName:$("e_nn").value,nomRel:$("e_nr").value})
+ .then(d=>show("emsg",d.ok?d.msg:d.error,d.ok)).catch(()=>show("emsg","Connection problem.",0)).finally(()=>b.disabled=false)}
+loadPlans();
+</script></body></html>
 
